@@ -25,7 +25,7 @@ shows the top model scores, an uncertainty flag, and influential linear features
 Its four pages provide:
 
 1. context and current text-classification applications;
-2. a live single-statement model demo with randomized fictional examples;
+2. a live single-statement model demo with randomized held-out test samples;
 3. fictional prediction examples, processing steps, and model comparison; and
 4. a reviewer decision form with a session-only dataset and CSV download.
 

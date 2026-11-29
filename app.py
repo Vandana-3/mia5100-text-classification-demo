@@ -7,6 +7,7 @@ import pandas as pd
 import streamlit as st
 
 from model_utils import clean_statement, load_bundle, predict_statement
+from test_samples import HELDOUT_TEST_SAMPLES
 
 
 MODEL_PATH = Path(__file__).parent / "artifacts" / "group8_lr_tfidf.joblib"
@@ -24,21 +25,6 @@ EXAMPLES = [
     "I finished everything I needed to do and spent a quiet evening reading.",
     "I cancelled again and told them I was tired. It was easier than explaining.",
 ]
-RANDOM_DEMO_STATEMENTS = [
-    "I checked the front door again even though I clearly remembered locking it.",
-    "I finished my errands, cooked dinner, and watched a movie with my family.",
-    "I have stopped looking forward to things that used to matter to me.",
-    "Every deadline feels urgent, and I cannot switch my mind off after work.",
-    "For the past few days I have barely slept and still feel unusually energetic.",
-    "I keep expecting people to leave, so I push them away before they can.",
-    "I feel like everyone would be better off without me.",
-    "I worried about the meeting all weekend and imagined every possible mistake.",
-    "I went for a walk, called a friend, and felt settled by the end of the evening.",
-    "I have been avoiding messages because answering anyone feels exhausting.",
-    "My thoughts keep racing from one plan to another, and I cannot slow them down.",
-    "The workload has been heavy, but taking breaks helped me finish the assignment.",
-]
-
 st.set_page_config(
     page_title="MIA5100 Human Review Demo",
     page_icon="🧭",
@@ -198,26 +184,35 @@ elif page == "2 · Live model demo":
 
     if "demo_statement" not in st.session_state:
         st.session_state.demo_statement = ""
+    if "demo_sample_statement" not in st.session_state:
+        st.session_state.demo_sample_statement = None
+    if "demo_sample_label" not in st.session_state:
+        st.session_state.demo_sample_label = None
 
     example_col, clear_col = st.columns([2, 1])
     if example_col.button(
-        "Load random fictional example",
+        "Load held-out test sample",
         use_container_width=True,
     ):
         available_examples = [
-            example
-            for example in RANDOM_DEMO_STATEMENTS
-            if example != st.session_state.demo_statement
+            sample
+            for sample in HELDOUT_TEST_SAMPLES
+            if sample["statement"] != st.session_state.demo_statement
         ]
-        st.session_state.demo_statement = random.choice(available_examples)
+        selected_sample = random.choice(available_examples)
+        st.session_state.demo_statement = selected_sample["statement"]
+        st.session_state.demo_sample_statement = selected_sample["statement"]
+        st.session_state.demo_sample_label = selected_sample["label"]
         st.session_state.prediction = None
     if clear_col.button("Clear statement", use_container_width=True):
         st.session_state.demo_statement = ""
+        st.session_state.demo_sample_statement = None
+        st.session_state.demo_sample_label = None
         st.session_state.prediction = None
 
     st.caption(
-        "The random examples are fictional. Some refer to distress or self-harm "
-        "because the project dataset contains those categories."
+        "Samples come from the project's stratified 20% test partition. The "
+        "dataset labels are shown after analysis and are not clinically verified."
     )
     statement = st.text_area(
         "Statement to classify",
@@ -232,14 +227,35 @@ elif page == "2 · Live model demo":
         except ValueError as exc:
             st.info(str(exc))
         else:
+            dataset_label = (
+                st.session_state.demo_sample_label
+                if statement.strip() == st.session_state.demo_sample_statement
+                else None
+            )
             st.session_state.prediction = {
                 "statement": statement.strip(),
                 "result": result,
+                "dataset_label": dataset_label,
             }
 
     if st.session_state.prediction:
         st.subheader("Model suggestion")
-        show_model_output(st.session_state.prediction["result"])
+        current_prediction = st.session_state.prediction
+        show_model_output(current_prediction["result"])
+        if current_prediction.get("dataset_label"):
+            dataset_label = current_prediction["dataset_label"]
+            label_col, comparison_col = st.columns(2)
+            label_col.metric("Held-out dataset label", dataset_label)
+            label_matches = current_prediction["result"].predicted_class == dataset_label
+            comparison_col.metric(
+                "Prediction comparison",
+                "Match" if label_matches else "Mismatch",
+            )
+            if not label_matches:
+                st.warning(
+                    "This held-out example shows a model error. The dataset label "
+                    "and model prediction differ."
+                )
         st.success(
             "Continue to Page 4 to confirm, correct, or defer this model suggestion."
         )
@@ -368,6 +384,7 @@ else:
                         "record_id": len(st.session_state.review_rows) + 1,
                         "statement": reviewed_statement,
                         "model_label": result.predicted_class,
+                        "heldout_dataset_label": prediction.get("dataset_label"),
                         "reviewer_decision": review_action,
                         "reviewer_label": final_label,
                         "leading_model_score": round(result.top_scores[0][1], 4),
