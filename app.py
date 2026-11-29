@@ -20,6 +20,11 @@ LABELS = [
     "Stress",
     "Suicidal",
 ]
+PAGES = [
+    "1 · Use cases",
+    "2 · Classify and review",
+    "3 · Model and results",
+]
 
 st.set_page_config(
     page_title="MIA5100 Text Review",
@@ -49,6 +54,7 @@ for key, default in {
     "statement": "",
     "sample_statement": None,
     "sample_label": None,
+    "page": PAGES[0],
 }.items():
     if key not in st.session_state:
         st.session_state[key] = default
@@ -56,6 +62,32 @@ for key, default in {
 
 def clear_prediction():
     st.session_state.prediction = None
+
+
+def go_to_page(destination):
+    st.session_state.page = destination
+
+
+def show_page_navigation(previous_page=None, next_page=None):
+    st.divider()
+    previous_col, next_col = st.columns(2)
+    if previous_page:
+        previous_col.button(
+            f"← {previous_page.split(' · ', 1)[1]}",
+            key=f"previous_{previous_page}",
+            on_click=go_to_page,
+            args=(previous_page,),
+            use_container_width=True,
+        )
+    if next_page:
+        next_col.button(
+            f"{next_page.split(' · ', 1)[1]} →",
+            key=f"next_{next_page}",
+            on_click=go_to_page,
+            args=(next_page,),
+            type="primary",
+            use_container_width=True,
+        )
 
 
 def show_model_output(result):
@@ -92,11 +124,8 @@ with st.sidebar:
     st.title("Group 8 Application")
     page = st.radio(
         "Navigate",
-        [
-            "1 · Use cases",
-            "2 · Classify and review",
-            "3 · Model and results",
-        ],
+        PAGES,
+        key="page",
     )
     st.divider()
     st.write("**Model:** Tuned Logistic Regression")
@@ -364,3 +393,14 @@ else:
 - Human review remains necessary for every consequential use.
 """
         )
+
+
+current_page_index = PAGES.index(page)
+show_page_navigation(
+    previous_page=PAGES[current_page_index - 1] if current_page_index > 0 else None,
+    next_page=(
+        PAGES[current_page_index + 1]
+        if current_page_index < len(PAGES) - 1
+        else None
+    ),
+)
