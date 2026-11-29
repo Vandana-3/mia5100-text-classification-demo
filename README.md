@@ -1,7 +1,7 @@
-# MIA5100 Text Classification Demo
+# MIA5100 Text Review Application
 
-Streamlit demonstration of Group 8's TF-IDF and Logistic Regression text classifier,
-organized as a four-page human-review workflow.
+Streamlit application for Group 8's TF-IDF and Logistic Regression text classifier,
+organized as a three-page review workflow.
 
 ## Run locally
 
@@ -22,17 +22,16 @@ artifacts/group8_lr_tfidf.joblib
 
 The app predicts one of seven labels supplied by the course-project dataset and
 shows the top model scores, an uncertainty flag, and influential linear features.
-Its four pages provide:
+Its three pages provide:
 
-1. context and current text-classification applications;
-2. a live single-statement model demo with randomized held-out test samples;
-3. fictional prediction examples, processing steps, and model comparison; and
-4. a reviewer decision form with a session-only dataset and CSV download.
+1. current text-review use cases;
+2. one workspace for loading a held-out test row, running the model, comparing the
+   dataset category, recording a reviewer decision, and downloading the review log;
+3. the model pipeline, one held-out result, model comparison, and next steps.
 
-Text enters the review dataset only after the reviewer confirms that it is fictional
-or de-identified. The application does not automatically persist review records.
+The application does not automatically persist review records.
 
-Use the application only as an educational demonstration of dataset-label prediction.
+Use the application only as a course project for dataset-category prediction.
 Do not use it for diagnosis, screening, treatment, or emergency response. The dataset
 labels lack independent clinical verification, and results may not generalize beyond
 the evaluated data.
