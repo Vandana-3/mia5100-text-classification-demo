@@ -7,6 +7,12 @@ import pandas as pd
 import streamlit as st
 
 from model_utils import clean_statement, load_bundle, predict_statement
+from project_data import (
+    COLAB_NOTEBOOK_URL,
+    LIVE_QUEUE,
+    NOTEBOOK_RESULTS,
+    VALIDATION_COMPARISON,
+)
 from test_samples import HELDOUT_TEST_SAMPLES
 
 
@@ -23,7 +29,8 @@ LABELS = [
 PAGES = [
     "1 · Use cases",
     "2 · Classify and review",
-    "3 · Model and results",
+    "3 · Live queue",
+    "4 · Model and results",
 ]
 
 st.set_page_config(
@@ -51,6 +58,8 @@ except Exception as exc:
 for key, default in {
     "prediction": None,
     "review_rows": [],
+    "live_queue_index": 0,
+    "live_queue_rows": [],
     "statement": "",
     "sample_statement": None,
     "sample_label": None,
@@ -58,6 +67,9 @@ for key, default in {
 }.items():
     if key not in st.session_state:
         st.session_state[key] = default
+
+if st.session_state.page not in PAGES:
+    st.session_state.page = PAGES[0]
 
 
 def clear_prediction():
@@ -120,6 +132,28 @@ def show_model_output(result):
         )
 
 
+def process_live_queue(message_count):
+    """Score the next messages in the deterministic presentation queue."""
+    for _ in range(message_count):
+        queue_index = st.session_state.live_queue_index
+        item = LIVE_QUEUE[queue_index % len(LIVE_QUEUE)]
+        result = predict_statement(bundle, item["statement"])
+        leading_score = result.top_scores[0][1]
+        high_priority = result.needs_review or result.predicted_class == "Suicidal"
+        st.session_state.live_queue_rows.append(
+            {
+                "Message": f"M-{queue_index + 1:03d}",
+                "Arrived": f"09:{(queue_index * 2) % 60:02d}",
+                "Source": item["source"],
+                "Text": item["statement"],
+                "Model category": result.predicted_class,
+                "Leading score": round(leading_score, 3),
+                "Route": "Priority human review" if high_priority else "Standard review",
+            }
+        )
+        st.session_state.live_queue_index += 1
+
+
 with st.sidebar:
     st.title("Group 8 Application")
     page = st.radio(
@@ -131,10 +165,15 @@ with st.sidebar:
     st.write("**Model:** Tuned Logistic Regression")
     st.write("**Features:** TF-IDF unigrams and bigrams")
     metadata = bundle.get("metadata", {})
-    if metadata.get("test_accuracy") is not None:
-        st.write(f"**Holdout accuracy:** {metadata['test_accuracy']:.3f}")
-    if metadata.get("test_macro_f1") is not None:
-        st.write(f"**Holdout macro F1:** {metadata['test_macro_f1']:.3f}")
+    st.write(
+        "**Colab tuned test accuracy:** "
+        f"{NOTEBOOK_RESULTS['tuned_test_accuracy']:.4f}"
+    )
+    st.write(
+        "**Colab tuned test macro F1:** "
+        f"{NOTEBOOK_RESULTS['tuned_test_macro_f1']:.4f}"
+    )
+    st.caption("10,204-row untouched test partition")
     st.caption("MIA5100 course project")
 
 st.title("Mental-Health Statement Classification")
@@ -328,6 +367,77 @@ elif page == "2 · Classify and review":
         )
 
 
+elif page == "3 · Live queue":
+    st.header("Live review queue simulation")
+    st.write(
+        "This tab simulates incoming messages arriving one at a time. The model "
+        "scores each message and routes it to a human-review queue; it never makes "
+        "an automated clinical or safety decision."
+    )
+
+    next_item = LIVE_QUEUE[st.session_state.live_queue_index % len(LIVE_QUEUE)]
+    st.subheader("Next incoming message")
+    source_col, message_col = st.columns([1, 3])
+    source_col.metric("Source", next_item["source"])
+    message_col.info(f'“{next_item["statement"]}”')
+
+    process_col, batch_col, reset_col = st.columns([2, 2, 1])
+    if process_col.button(
+        "Process next message", type="primary", use_container_width=True
+    ):
+        process_live_queue(1)
+    if batch_col.button("Process next 5", use_container_width=True):
+        process_live_queue(5)
+    if reset_col.button("Reset", use_container_width=True):
+        st.session_state.live_queue_index = 0
+        st.session_state.live_queue_rows = []
+
+    rows = st.session_state.live_queue_rows
+    st.divider()
+    if not rows:
+        st.info("Process a message to start the simulated live feed.")
+    else:
+        queue_df = pd.DataFrame(rows)
+        priority_count = int(
+            (queue_df["Route"] == "Priority human review").sum()
+        )
+        metric_1, metric_2, metric_3 = st.columns(3)
+        metric_1.metric("Messages processed", len(queue_df))
+        metric_2.metric("Priority reviews", priority_count)
+        metric_3.metric(
+            "Average leading score", f"{queue_df['Leading score'].mean():.3f}"
+        )
+
+        st.subheader("Human-review feed")
+        st.dataframe(
+            queue_df.iloc[::-1],
+            hide_index=True,
+            use_container_width=True,
+            column_config={"Text": st.column_config.TextColumn(width="large")},
+        )
+
+        chart_col, latest_col = st.columns([1, 2])
+        with chart_col:
+            st.write("**Queue mix**")
+            category_counts = (
+                queue_df["Model category"].value_counts().rename("Messages")
+            )
+            st.bar_chart(category_counts)
+        with latest_col:
+            latest = rows[-1]
+            st.write("**Latest routing decision**")
+            st.info(
+                f"{latest['Message']} → {latest['Route']}\n\n"
+                f"Predicted category: **{latest['Model category']}** · "
+                f"leading score: **{latest['Leading score']:.3f}**"
+            )
+            st.caption(
+                "A production system would also need authentication, encrypted "
+                "storage, audit logs, monitored latency, drift checks, and a "
+                "qualified escalation policy."
+            )
+
+
 else:
     st.header("Model and results")
 
@@ -361,16 +471,49 @@ else:
         )
 
     st.divider()
-    st.subheader("Validation comparison")
-    comparison = pd.DataFrame(
-        [
-            ["Logistic Regression", 0.752, 0.701, "Selected"],
-            ["Random Forest", 0.685, 0.617, "Compared"],
-            ["Multinomial Naive Bayes", 0.655, 0.437, "Compared"],
-        ],
-        columns=["Model", "Accuracy", "Macro F1", "Outcome"],
+    st.subheader("Notebook-aligned results")
+    test_1, test_2, cv_metric = st.columns(3)
+    test_1.metric(
+        "Tuned test accuracy",
+        f"{NOTEBOOK_RESULTS['tuned_test_accuracy']:.4f}",
     )
+    test_2.metric(
+        "Tuned test macro F1",
+        f"{NOTEBOOK_RESULTS['tuned_test_macro_f1']:.4f}",
+    )
+    cv_metric.metric(
+        "Best 5-fold CV macro F1",
+        f"{NOTEBOOK_RESULTS['best_cv_macro_f1']:.4f}",
+    )
+    st.caption(
+        "The tuned test metrics are from the untouched 10,204-row test partition. "
+        "The CV score comes from tuning on the combined training and validation data."
+    )
+
+    st.subheader("Validation comparison")
+    comparison = pd.DataFrame(VALIDATION_COMPARISON)
     st.dataframe(comparison, hide_index=True, use_container_width=True)
+    st.caption(
+        "Values are displayed at the same two-decimal precision as the Colab "
+        "comparison table. Logistic Regression's unrounded validation macro F1 "
+        f"is {NOTEBOOK_RESULTS['validation_macro_f1']:.4f}."
+    )
+    st.link_button("Open the source Colab notebook", COLAB_NOTEBOOK_URL)
+
+    with st.expander("Why earlier numbers were different"):
+        st.write(
+            "Earlier app values mixed results from different evaluation stages. "
+            "Validation metrics compare candidate algorithms, cross-validation "
+            "selects tuning settings, and the final test metrics evaluate the tuned "
+            "model once on untouched data. They should be labeled separately."
+        )
+        if metadata.get("test_accuracy") is not None:
+            st.write(
+                "The packaged demo artifact is a fallback local reproduction. Its "
+                f"own holdout accuracy is {metadata['test_accuracy']:.4f} and macro "
+                f"F1 is {metadata['test_macro_f1']:.4f}; these are provenance values, "
+                "not the team's reported Colab results."
+            )
 
     st.divider()
     st.subheader("Next steps")

@@ -17,12 +17,16 @@ independently clinically verified.
 
 ## Reported performance
 
-The team notebook's tuned Logistic Regression reported test accuracy 0.7513 and
-macro F1 0.6986 on 10,203 held-out statements. Performance varied by class.
-Suicidal recall was 0.69, so safety-relevant false negatives remain.
+The team notebook selected Logistic Regression on the validation partition with
+accuracy 0.75 and Macro F1 0.70 (unrounded Macro F1 0.7009). Hyperparameter tuning
+reported a best five-fold cross-validation Macro F1 of 0.7071. The tuned model then
+reported test accuracy 0.7603 and Macro F1 0.7099 on 10,204 untouched test statements.
+Performance varied by class; the tuned classification report showed Suicidal recall
+of 0.73, so safety-relevant false negatives remain.
 
-The deployed artifact is a reproducible local fit using the original public CSV and
-the same model settings. Its holdout accuracy is 0.7531 and macro F1 is 0.7034.
+The deployed artifact is a fallback local reproduction using the original public
+CSV. Its holdout accuracy is 0.7531 and Macro F1 is 0.7034. Those artifact-provenance
+values are not presented as the team's Colab evaluation results.
 
 ## Limitations
 
