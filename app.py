@@ -6,13 +6,8 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-from model_utils import clean_statement, load_bundle, predict_statement
-from project_data import (
-    COLAB_NOTEBOOK_URL,
-    LIVE_QUEUE,
-    NOTEBOOK_RESULTS,
-    VALIDATION_COMPARISON,
-)
+from model_utils import load_bundle, predict_statement
+from project_data import LIVE_QUEUE, NOTEBOOK_RESULTS
 from test_samples import HELDOUT_TEST_SAMPLES
 
 
@@ -30,7 +25,6 @@ PAGES = [
     "1 · Use cases",
     "2 · Classify and review",
     "3 · Live queue",
-    "4 · Model and results",
 ]
 
 st.set_page_config(
@@ -128,6 +122,15 @@ def process_live_queue(message_count):
         st.session_state.live_queue_index += 1
 
 
+def highlight_priority_review(row):
+    """Apply a red highlight to rows routed for priority human review."""
+    if row["Route"] == "Priority human review":
+        return [
+            "background-color: #ffd6d6; color: #8b0000; font-weight: 700"
+        ] * len(row)
+    return [""] * len(row)
+
+
 with st.sidebar:
     st.title("Group 8 Application")
     page = st.radio(
@@ -138,7 +141,6 @@ with st.sidebar:
     st.divider()
     st.write("**Model:** Tuned Logistic Regression")
     st.write("**Features:** TF-IDF unigrams and bigrams")
-    metadata = bundle.get("metadata", {})
     st.write(
         "**Colab tuned test accuracy:** "
         f"{NOTEBOOK_RESULTS['tuned_test_accuracy']:.4f}"
@@ -396,8 +398,23 @@ elif page == "3 · Live queue":
         )
 
         st.subheader("Human-review feed")
+        queue_display = (
+            queue_df.assign(
+                _priority=queue_df["Route"].eq("Priority human review")
+            )
+            .sort_values(
+                by=["_priority", "Message"],
+                ascending=[False, False],
+                kind="stable",
+            )
+            .drop(columns="_priority")
+        )
+        styled_queue = queue_display.style.apply(
+            highlight_priority_review,
+            axis=1,
+        )
         st.dataframe(
-            queue_df.iloc[::-1],
+            styled_queue,
             hide_index=True,
             use_container_width=True,
             column_config={"Text": st.column_config.TextColumn(width="large")},
@@ -418,103 +435,3 @@ elif page == "3 · Live queue":
                 f"Predicted category: **{latest['Model category']}** · "
                 f"leading score: **{latest['Leading score']:.3f}**"
             )
-
-
-else:
-    st.header("Model and results")
-
-    flow_1, flow_2, flow_3, flow_4 = st.columns(4)
-    flow_1.markdown("**1 · Input**")
-    flow_1.write("Statement text")
-    flow_2.markdown("**2 · Clean**")
-    flow_2.write("HTML, Unicode, URLs, email addresses, and spacing")
-    flow_3.markdown("**3 · Represent**")
-    flow_3.write("Up to 20,000 TF-IDF unigram and bigram features")
-    flow_4.markdown("**4 · Classify**")
-    flow_4.write("Tuned Logistic Regression and seven categories")
-
-    st.divider()
-    st.subheader("Held-out result")
-    selected_sample = HELDOUT_TEST_SAMPLES[0]
-    selected_result = predict_statement(bundle, selected_sample["statement"])
-    st.write(f'“{selected_sample["statement"]}”')
-    result_1, result_2, result_3 = st.columns(3)
-    result_1.metric("Dataset category", selected_sample["label"])
-    result_2.metric("Model prediction", selected_result.predicted_class)
-    result_3.metric("Leading score", f"{selected_result.top_scores[0][1]:.3f}")
-
-    with st.expander("Cleaned text and influential terms"):
-        st.write("**Cleaned text**")
-        st.write(clean_statement(selected_sample["statement"]))
-        st.write("**Terms affecting the prediction**")
-        st.write(
-            ", ".join(term for term, _ in selected_result.influential_terms)
-            or "No positive terms returned."
-        )
-
-    st.divider()
-    st.subheader("Notebook-aligned results")
-    test_1, test_2, cv_metric = st.columns(3)
-    test_1.metric(
-        "Tuned test accuracy",
-        f"{NOTEBOOK_RESULTS['tuned_test_accuracy']:.4f}",
-    )
-    test_2.metric(
-        "Tuned test macro F1",
-        f"{NOTEBOOK_RESULTS['tuned_test_macro_f1']:.4f}",
-    )
-    cv_metric.metric(
-        "Best 5-fold CV macro F1",
-        f"{NOTEBOOK_RESULTS['best_cv_macro_f1']:.4f}",
-    )
-    st.caption(
-        "The tuned test metrics are from the untouched 10,204-row test partition. "
-        "The CV score comes from tuning on the combined training and validation data."
-    )
-
-    st.subheader("Validation comparison")
-    comparison = pd.DataFrame(VALIDATION_COMPARISON)
-    st.dataframe(comparison, hide_index=True, use_container_width=True)
-    st.caption(
-        "Values are displayed at the same two-decimal precision as the Colab "
-        "comparison table. Logistic Regression's unrounded validation macro F1 "
-        f"is {NOTEBOOK_RESULTS['validation_macro_f1']:.4f}."
-    )
-    st.link_button("Open the source Colab notebook", COLAB_NOTEBOOK_URL)
-
-    with st.expander("Why earlier numbers were different"):
-        st.write(
-            "Earlier app values mixed results from different evaluation stages. "
-            "Validation metrics compare candidate algorithms, cross-validation "
-            "selects tuning settings, and the final test metrics evaluate the tuned "
-            "model once on untouched data. They should be labeled separately."
-        )
-        if metadata.get("test_accuracy") is not None:
-            st.write(
-                "The packaged demo artifact is a fallback local reproduction. Its "
-                f"own holdout accuracy is {metadata['test_accuracy']:.4f} and macro "
-                f"F1 is {metadata['test_macro_f1']:.4f}; these are provenance values, "
-                "not the team's reported Colab results."
-            )
-
-    st.divider()
-    st.subheader("Next steps")
-    next_1, next_2, next_3, next_4 = st.columns(4)
-    next_1.markdown("**Error review**")
-    next_1.write("Study Depression and Suicidal mix-ups.")
-    next_2.markdown("**Class coverage**")
-    next_2.write("Verify more Stress and Personality disorder rows.")
-    next_3.markdown("**Score calibration**")
-    next_3.write("Set clearer thresholds for deferral.")
-    next_4.markdown("**Context models**")
-    next_4.write("Compare DistilBERT or RoBERTa on the same split.")
-
-    with st.expander("Limits"):
-        st.markdown(
-            """
-- The dataset categories lack independent clinical verification.
-- One held-out split cannot establish performance on new sources or populations.
-- Scores do not represent clinical risk.
-- Human review remains necessary for every consequential use.
-"""
-        )

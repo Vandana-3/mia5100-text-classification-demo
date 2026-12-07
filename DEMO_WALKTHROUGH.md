@@ -1,6 +1,6 @@
 # Streamlit Presentation Walkthrough
 
-Recommended length: **5 to 7 minutes**, with optional sections to extend the demo.
+Recommended length: **4 to 6 minutes**, with optional questions to extend the demo.
 
 ## Before presenting
 
@@ -20,11 +20,6 @@ Open **Use cases**.
 > The goal of this application is not diagnosis. It demonstrates how a classifier
 > could support a human-review workflow by organizing incoming text and showing
 > uncertainty.”
-
-Point to the warning at the top.
-
-> “This boundary is important: the labels are dataset categories, model scores are
-> not clinical probabilities, and a person remains responsible for any decision.”
 
 Briefly point to the three examples.
 
@@ -77,43 +72,17 @@ Click **Process next 5**.
 
 > “Now we can see the operational view: total volume, priority-review count, average
 > leading score, the latest routing decision, and the mix of predicted categories.
-> This is the part a review-team lead would monitor.”
+> Priority reviews are deliberately sorted to the top and highlighted in red, so the
+> reviewer can immediately see which messages should be opened first. This is the
+> part a review-team lead would monitor.”
 
-Point to the production note.
+Point to the performance values in the sidebar.
 
-> “A real deployment would require authentication, encryption, audit logs, latency
-> monitoring, drift detection, privacy review, and a qualified escalation policy.
-> The course demo intentionally does not claim those controls.”
+> “The saved Colab notebook reports tuned test accuracy of 0.7603 and Macro F1 of
+> 0.7099 on 10,204 untouched test rows. Macro F1 is important because it gives each
+> class equal weight instead of allowing the common classes to dominate the result.”
 
-## 4. Model pipeline and corrected scores — 90 seconds
-
-Go to **Model and results**.
-
-> “The pipeline has four stages: input text, conservative cleaning, up to 20,000
-> TF-IDF unigram and bigram features, and multiclass Logistic Regression.”
-
-Point to the three notebook-aligned metrics.
-
-> “These values now match the saved Colab outputs. The best five-fold cross-validation
-> Macro F1 during tuning was 0.7071. After selecting the hyperparameters, the tuned
-> model was evaluated once on 10,204 untouched test rows. It achieved 0.7603 accuracy
-> and 0.7099 Macro F1.”
-
-Point to the validation comparison.
-
-> “The validation table answers a different question: which candidate algorithm
-> should we select? Logistic Regression led with 0.75 validation accuracy and 0.70
-> validation Macro F1, compared with 0.68 and 0.63 for Random Forest, and 0.66 and
-> 0.52 for Naive Bayes.”
-
-Then explicitly address the previous discrepancy.
-
-> “Earlier app values mixed scores from different stages and a locally reproduced
-> model artifact. We corrected that by labeling validation, cross-validation, final
-> test, and artifact-provenance values separately. The headline values now come from
-> one authoritative source: the saved team Colab notebook.”
-
-## 5. Close — about 40 seconds
+## 4. Close — about 40 seconds
 
 > “Our result shows that a transparent linear text model can provide useful first-pass
 > organization of this dataset. The application also makes its uncertainty and errors
@@ -147,5 +116,5 @@ Then explicitly address the previous discrepancy.
 1. Give the opening purpose and safety boundary.
 2. Run one held-out sample and save one reviewer decision.
 3. Process five live-queue messages.
-4. Show `0.7603`, `0.7099`, and the corrected validation table.
+4. Point out the red priority rows and sidebar scores `0.7603` and `0.7099`.
 5. Close with the human-in-the-loop and external-validation limitations.

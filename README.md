@@ -1,7 +1,7 @@
 # MIA5100 Text Review Application
 
 Streamlit application for Group 8's TF-IDF and Logistic Regression text classifier,
-organized as a four-page review workflow.
+organized as a three-page review workflow.
 
 ## Run locally
 
@@ -22,13 +22,13 @@ artifacts/group8_lr_tfidf.joblib
 
 The app predicts one of seven labels supplied by the course-project dataset and
 shows the top model scores, an uncertainty flag, and influential linear features.
-Its four pages provide:
+Its three pages provide:
 
 1. current text-review use cases;
 2. one workspace for loading a held-out test row, running the model, comparing the
    dataset category, recording a reviewer decision, and downloading the review log;
-3. a deterministic live-queue simulation that routes incoming text to human review;
-4. the model pipeline, one held-out result, notebook-aligned comparison, and next steps.
+3. a deterministic live-queue simulation that places priority cases first, highlights
+   them in red, and routes incoming text to human review.
 
 The application does not automatically persist review records.
 
