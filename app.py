@@ -76,32 +76,6 @@ def clear_prediction():
     st.session_state.prediction = None
 
 
-def go_to_page(destination):
-    st.session_state.page = destination
-
-
-def show_page_navigation(previous_page=None, next_page=None):
-    st.divider()
-    previous_col, next_col = st.columns(2)
-    if previous_page:
-        previous_col.button(
-            f"← {previous_page.split(' · ', 1)[1]}",
-            key=f"previous_{previous_page}",
-            on_click=go_to_page,
-            args=(previous_page,),
-            use_container_width=True,
-        )
-    if next_page:
-        next_col.button(
-            f"{next_page.split(' · ', 1)[1]} →",
-            key=f"next_{next_page}",
-            on_click=go_to_page,
-            args=(next_page,),
-            type="primary",
-            use_container_width=True,
-        )
-
-
 def show_model_output(result):
     label_col, priority_col = st.columns(2)
     label_col.metric("Predicted category", result.predicted_class)
@@ -178,10 +152,6 @@ with st.sidebar:
 
 st.title("Mental-Health Statement Classification")
 st.caption("TF-IDF and tuned Logistic Regression with human review")
-st.warning(
-    "For course use only. Outputs are dataset categories and model scores. "
-    "Do not use them for diagnosis or emergency decisions."
-)
 
 
 if page == "1 · Use cases":
@@ -370,9 +340,26 @@ elif page == "2 · Classify and review":
 elif page == "3 · Live queue":
     st.header("Live review queue simulation")
     st.write(
-        "This tab simulates incoming messages arriving one at a time. The model "
-        "scores each message and routes it to a human-review queue; it never makes "
-        "an automated clinical or safety decision."
+        "Imagine a community-support platform receiving hundreds of posts and chat "
+        "messages every hour. Reading them in arrival order can delay attention to "
+        "messages that need a faster human response. This simulation shows how the "
+        "classifier can organize that incoming workload."
+    )
+
+    st.subheader("How the live scenario works")
+    scenario_1, scenario_2, scenario_3, scenario_4 = st.columns(4)
+    scenario_1.markdown("**1 · Message arrives**")
+    scenario_1.write("A post, chat, or support message enters the platform.")
+    scenario_2.markdown("**2 · Model triages**")
+    scenario_2.write("The classifier assigns a category and leading score.")
+    scenario_3.markdown("**3 · Queue is prioritized**")
+    scenario_3.write("Uncertain or flagged messages move to priority review.")
+    scenario_4.markdown("**4 · Reviewer acts**")
+    scenario_4.write("A person confirms, corrects, or defers the result.")
+
+    st.info(
+        "The practical benefit is faster sorting: reviewers see the messages most "
+        "likely to need attention first, while retaining control of the final decision."
     )
 
     next_item = LIVE_QUEUE[st.session_state.live_queue_index % len(LIVE_QUEUE)]
@@ -430,11 +417,6 @@ elif page == "3 · Live queue":
                 f"{latest['Message']} → {latest['Route']}\n\n"
                 f"Predicted category: **{latest['Model category']}** · "
                 f"leading score: **{latest['Leading score']:.3f}**"
-            )
-            st.caption(
-                "A production system would also need authentication, encrypted "
-                "storage, audit logs, monitored latency, drift checks, and a "
-                "qualified escalation policy."
             )
 
 
@@ -536,14 +518,3 @@ else:
 - Human review remains necessary for every consequential use.
 """
         )
-
-
-current_page_index = PAGES.index(page)
-show_page_navigation(
-    previous_page=PAGES[current_page_index - 1] if current_page_index > 0 else None,
-    next_page=(
-        PAGES[current_page_index + 1]
-        if current_page_index < len(PAGES) - 1
-        else None
-    ),
-)
